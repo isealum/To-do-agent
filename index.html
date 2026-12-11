@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>待办提醒 Agent</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#2563eb">
+<style>
+body{font-family:system-ui,-apple-system,sans-serif;margin:0;padding:16px;background:#f5f6f8;color:#222}
+h1{font-size:20px;margin:0 0 4px}
+.sub{color:#888;font-size:13px;margin-bottom:12px}
+.card{background:#fff;border-radius:8px;padding:12px;margin:10px 0;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.sec-title{font-weight:600;margin-bottom:6px}
+input{width:100%;padding:10px;font-size:15px;box-sizing:border-box;border-radius:8px;border:1px solid #ccc}
+textarea{width:100%;height:90px;font-size:16px;padding:10px;box-sizing:border-box;border-radius:8px;border:1px solid #ccc;resize:vertical;margin-top:12px}
+button{margin-top:10px;width:100%;padding:12px;font-size:16px;border:none;border-radius:8px;background:#2563eb;color:#fff;cursor:pointer}
+button:disabled{background:#93c5fd;cursor:default}
+button.ghost{background:#eef2ff;color:#3730a3;width:auto;padding:8px 14px;margin-top:8px}
+.hint{color:#999;font-size:12px;margin-top:4px}
+h2{font-size:16px;margin:18px 0 8px}
+.todo{border-left:3px solid #2563eb;padding-left:10px;margin:10px 0}
+.todo b{font-size:16px}
+.meta{color:#666;font-size:13px;margin:2px 0}
+.tag{display:inline-block;font-size:12px;padding:2px 7px;border-radius:10px;background:#eef2ff;color:#3730a3;margin:2px 4px 0 0}
+.amb{color:#b45309;font-size:13px;margin-top:4px}
+#banner{position:fixed;top:0;left:0;right:0;background:#dc2626;color:#fff;padding:14px;display:none;white-space:pre-wrap;z-index:999;font-size:15px}
+.empty{color:#999;font-size:14px}
+</style>
+</head>
+<body>
+<h1>📋 待办提醒 Agent</h1>
+<div class="sub">消息 → 提取待办 → 到点提醒。全部在你手机上本地运行（AI 提取走 DeepSeek 云端）。</div>
+
+<div class="card">
+  <div class="sec-title">⚙️ 设置（只需填一次）</div>
+  <input id="apikey" type="password" placeholder="粘贴 DeepSeek API Key（sk-...）">
+  <div style="display:flex;gap:8px;align-items:center">
+    <button class="ghost" onclick="saveKey()">保存 Key</button>
+    <button class="ghost" onclick="enableNotify()">🔔 开启通知</button>
+  </div>
+  <div class="hint" id="keyStatus">Key 只存在你手机浏览器里，不会上传。</div>
+</div>
+
+<textarea id="msg" placeholder="粘贴转发的消息，例如：明天下午3点前交周报，记得先合并数据，别用旧模板"></textarea>
+<button id="btn" onclick="doExtract()">提取待办</button>
+
+<div id="result"></div>
+
+<h2>全部待办</h2>
+<div id="todos" class="card"><div class="empty">加载中…</div></div>
+
+<div id="banner"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
