@@ -5,7 +5,16 @@ var API_BASE = "https://api.deepseek.com";
 var MODEL = "deepseek-chat";
 
 function getKey() { return localStorage.getItem("ds_api_key") || ""; }
-function loadTodos() { try { return JSON.parse(localStorage.getItem("todos") || "[]"); } catch (e) { return []; } }
+function genUid() { return "t" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 7); }
+function loadTodos() {
+  try {
+    var arr = JSON.parse(localStorage.getItem("todos") || "[]");
+    var changed = false;
+    arr.forEach(function (t) { if (!t.uid) { t.uid = genUid(); changed = true; } });
+    if (changed) saveTodos(arr);
+    return arr;
+  } catch (e) { return []; }
+}
 function saveTodos(t) { localStorage.setItem("todos", JSON.stringify(t)); }
 function loadNotified() { try { return new Set(JSON.parse(localStorage.getItem("notified") || "[]")); } catch (e) { return new Set(); } }
 function saveNotified(s) { localStorage.setItem("notified", JSON.stringify(Array.from(s))); }
@@ -201,7 +210,7 @@ function esc(s) { s = String(s == null ? "" : s); return s.replace(/&/g, "&amp;"
 function renderTodo(t) {
   var cons = (t.constraints || []).map(function (c) { return '<span class="tag">' + esc(c.type) + '：' + esc(c.content) + '</span>'; }).join("");
   var ambs = (t.ambiguities || []).map(function (a) { return '<div class="amb">⚠️ ' + esc(a) + '</div>'; }).join("");
-  return '<div class="todo"><b>' + esc(t.action) + '</b><div class="meta">' + (t.due_date || "") + " " + (t.due_time_hint || "") + '</div><div>' + cons + '</div>' + ambs + '</div>';
+  return '<div class="todo"><div class="todo-top"><b>' + esc(t.action) + '</b><span><button class="edit" onclick="openEdit(\'' + t.uid + '\')">编辑</button><button class="del" onclick="delTodo(\'' + t.uid + '\')">删除</button></span></div><div class="meta">' + (t.due_date || "") + " " + (t.due_time_hint || "") + '</div><div>' + cons + '</div>' + ambs + '</div>';
 }
 
 async function doExtract() {
@@ -213,8 +222,11 @@ async function doExtract() {
     var ext = await extract(msg);
     var ver = await verify(msg, ext);
     var merged = merge(ext, ver);
-    var todos = loadTodos().concat(merged.todos || []);
+    var newTodos = merged.todos || [];
+    newTodos.forEach(function (t) { t.uid = genUid(); });
+    var todos = loadTodos().concat(newTodos);
     saveTodos(todos);
+    ensureNotifyPermission();
     var list = (merged.todos || []).map(renderTodo).join("") || '<div class="empty">没有识别到待办</div>';
     document.getElementById("result").innerHTML = '<div class="card"><h2 style="margin:0 0 8px">刚提取的结果</h2>' + list + '</div>';
     document.getElementById("msg").value = "";
@@ -230,6 +242,98 @@ async function doExtract() {
 function loadTodosUI() {
   var todos = loadTodos();
   document.getElementById("todos").innerHTML = todos.length ? todos.map(renderTodo).join("") : '<div class="empty">暂无待办</div>';
+}
+
+function delTodo(uid) {
+  saveTodos(loadTodos().filter(function (t) { return t.uid !== uid; }));
+  loadTodosUI();
+}
+
+function clearTodos() {
+  if (!confirm("确定清空全部待办吗？")) return;
+  saveTodos([]);
+  loadTodosUI();
+  document.getElementById("result").innerHTML = "";
+}
+
+var _editingUid = null;
+var _editingTodo = null;
+
+function openEdit(uid) {
+  var t = null;
+  loadTodos().forEach(function (x) { if (x.uid === uid) t = x; });
+  if (!t) return;
+  _editingUid = uid;
+  _editingTodo = JSON.parse(JSON.stringify(t));
+  document.getElementById("e-action").value = t.action || "";
+  document.getElementById("e-date").value = t.due_date || "";
+  document.getElementById("e-time").value = t.due_time_hint || "";
+  renderEditLists();
+  document.getElementById("modal").style.display = "flex";
+}
+
+function renderEditLists() {
+  var cons = (_editingTodo.constraints || []).map(function (c, i) {
+    return '<div class="row-item"><span>' + esc(c.type) + '：' + esc(c.content) + '</span><button class="del" onclick="delConstraint(' + i + ')">✕</button></div>';
+  }).join("");
+  document.getElementById("e-cons").innerHTML = cons || '<div class="empty">暂无约束</div>';
+  var ambs = (_editingTodo.ambiguities || []).map(function (a, i) {
+    return '<div class="row-item"><span>⚠️ ' + esc(a) + '</span><button class="del" onclick="delAmbiguity(' + i + ')">✕</button></div>';
+  }).join("");
+  document.getElementById("e-ambs").innerHTML = ambs || '<div class="empty">暂无歧义</div>';
+}
+
+function addConstraint() {
+  var type = document.getElementById("e-ctype").value;
+  var content = document.getElementById("e-ccontent").value.trim();
+  if (!content) { alert("请输入约束内容"); return; }
+  _editingTodo.constraints = _editingTodo.constraints || [];
+  _editingTodo.constraints.push({ type: type, content: content });
+  document.getElementById("e-ccontent").value = "";
+  renderEditLists();
+}
+
+function delConstraint(i) {
+  _editingTodo.constraints.splice(i, 1);
+  renderEditLists();
+}
+
+function addAmbiguity() {
+  var content = document.getElementById("e-amb").value.trim();
+  if (!content) { alert("请输入歧义内容"); return; }
+  _editingTodo.ambiguities = _editingTodo.ambiguities || [];
+  _editingTodo.ambiguities.push(content);
+  document.getElementById("e-amb").value = "";
+  renderEditLists();
+}
+
+function delAmbiguity(i) {
+  _editingTodo.ambiguities.splice(i, 1);
+  renderEditLists();
+}
+
+function saveEdit() {
+  _editingTodo.action = document.getElementById("e-action").value.trim() || "(无标题)";
+  _editingTodo.due_date = document.getElementById("e-date").value.trim() || null;
+  _editingTodo.due_time_hint = document.getElementById("e-time").value.trim() || null;
+  var todos = loadTodos().map(function (t) { return t.uid === _editingUid ? _editingTodo : t; });
+  saveTodos(todos);
+  closeEdit();
+  loadTodosUI();
+}
+
+function closeEdit() {
+  document.getElementById("modal").style.display = "none";
+  _editingUid = null;
+  _editingTodo = null;
+}
+
+function ensureNotifyPermission() {
+  if (!("Notification" in window)) return;
+  if (Notification.permission === "granted" || Notification.permission === "denied") return;
+  try {
+    Notification.requestPermission().then(function () {}).catch(function () {});
+  } catch (e) {}
 }
 
 function enableNotify() {
@@ -262,6 +366,7 @@ function boot() {
   if (getKey()) document.getElementById("keyStatus").textContent = "已保存 Key ✓";
   if ("serviceWorker" in navigator) { navigator.serviceWorker.register("sw.js").catch(function () {}); }
   loadTodosUI();
+  if (loadTodos().length > 0) ensureNotifyPermission();
   checkReminders();
   setInterval(checkReminders, 30000);
 }

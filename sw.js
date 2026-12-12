@@ -1,5 +1,5 @@
 /* 待办提醒 Agent - Service Worker（离线缓存） */
-const CACHE = "todo-agent-v1";
+const CACHE = "todo-agent-v2";
 const ASSETS = ["./", "./index.html", "./app.js", "./manifest.json", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", function (e) {
@@ -21,12 +21,12 @@ self.addEventListener("fetch", function (e) {
   if (url.origin !== location.origin) return; // 只处理同源资源，不拦截 DeepSeek API
   if (e.request.method !== "GET") return;
   e.respondWith(
-    caches.match(e.request).then(function (r) {
-      return r || fetch(e.request).then(function (res) {
-        var copy = res.clone();
-        caches.open(CACHE).then(function (c) { c.put(e.request, copy); });
-        return res;
-      }).catch(function () { return caches.match("./index.html"); });
+    fetch(e.request).then(function (res) {
+      var copy = res.clone();
+      caches.open(CACHE).then(function (c) { c.put(e.request, copy); });
+      return res;
+    }).catch(function () {
+      return caches.match(e.request).then(function (r) { return r || caches.match("./index.html"); });
     })
   );
 });

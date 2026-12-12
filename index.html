@@ -22,6 +22,12 @@ button.ghost{background:#eef2ff;color:#3730a3;width:auto;padding:8px 14px;margin
 h2{font-size:16px;margin:18px 0 8px}
 .todo{border-left:3px solid #2563eb;padding-left:10px;margin:10px 0}
 .todo b{font-size:16px}
+.todo-top{display:flex;justify-content:space-between;align-items:center}
+.del{background:none;border:none;color:#dc2626;font-size:13px;cursor:pointer;padding:4px 8px;width:auto;margin:0}
+.del-all{color:#dc2626;background:#fee2e2;width:auto;padding:8px 14px;margin-top:0}
+.edit{background:none;border:none;color:#2563eb;font-size:13px;cursor:pointer;padding:4px 8px;width:auto;margin:0}
+.lbl{font-size:13px;color:#666;margin:10px 0 4px}
+.row-item{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid #eee;font-size:14px}
 .meta{color:#666;font-size:13px;margin:2px 0}
 .tag{display:inline-block;font-size:12px;padding:2px 7px;border-radius:10px;background:#eef2ff;color:#3730a3;margin:2px 4px 0 0}
 .amb{color:#b45309;font-size:13px;margin-top:4px}
@@ -48,8 +54,45 @@ h2{font-size:16px;margin:18px 0 8px}
 
 <div id="result"></div>
 
-<h2>全部待办</h2>
+<div style="display:flex;justify-content:space-between;align-items:center">
+  <h2 style="margin:18px 0 8px">全部待办</h2>
+  <button class="del-all" onclick="clearTodos()">清空全部</button>
+</div>
 <div id="todos" class="card"><div class="empty">加载中…</div></div>
+
+<div id="modal" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.5);z-index:1000;align-items:center;justify-content:center;padding:16px">
+  <div class="card" style="width:100%;max-width:480px;max-height:90%;overflow:auto;margin:0">
+    <div class="sec-title">✏️ 修改待办</div>
+    <div class="lbl">要做什么</div>
+    <input id="e-action">
+    <div class="lbl">日期（YYYY-MM-DD，可空）</div>
+    <input id="e-date" placeholder="2026-12-13">
+    <div class="lbl">时间提示（可空）</div>
+    <input id="e-time" placeholder="下午3点">
+
+    <div class="lbl">注意事项（约束）</div>
+    <div id="e-cons"></div>
+    <div style="display:flex;gap:6px;margin-top:6px">
+      <select id="e-ctype" style="width:auto;padding:8px;border-radius:8px;border:1px solid #ccc">
+        <option>前置条件</option><option>排除条件</option><option>携带物</option><option>其他</option>
+      </select>
+      <input id="e-ccontent" placeholder="约束内容" style="flex:1;margin:0">
+      <button class="ghost" onclick="addConstraint()" style="width:auto;margin:0">加</button>
+    </div>
+
+    <div class="lbl" style="margin-top:12px">待确认（歧义）</div>
+    <div id="e-ambs"></div>
+    <div style="display:flex;gap:6px;margin-top:6px">
+      <input id="e-amb" placeholder="歧义内容" style="flex:1;margin:0">
+      <button class="ghost" onclick="addAmbiguity()" style="width:auto;margin:0">加</button>
+    </div>
+
+    <div style="display:flex;gap:8px;margin-top:16px">
+      <button onclick="saveEdit()" style="flex:1;margin:0">保存</button>
+      <button class="ghost" onclick="closeEdit()" style="width:auto;margin:0">取消</button>
+    </div>
+  </div>
+</div>
 
 <div id="banner"></div>
 
