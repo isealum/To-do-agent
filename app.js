@@ -5,6 +5,8 @@ var API_BASE = "https://api.deepseek.com";
 var MODEL = "deepseek-chat";
 
 function getKey() { return localStorage.getItem("ds_api_key") || ""; }
+function getSendKey() { return localStorage.getItem("ds_sendkey") || ""; }
+function getComputerAddr() { return localStorage.getItem("computer_addr") || ""; }
 function genUid() { return "t" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 7); }
 function loadTodos() {
   try {
@@ -180,6 +182,20 @@ function formatReminder(t) {
   return lines.join("\n");
 }
 
+function sendWechat(title, desp) {
+  var key = getSendKey();
+  if (!key || key.indexOf("在这里") >= 0) return;
+  var body = "title=" + encodeURIComponent(title) + "&desp=" + encodeURIComponent(desp);
+  try {
+    fetch("https://sctapi.ftqq.com/" + key + ".send", {
+      method: "POST",
+      mode: "no-cors",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: body
+    });
+  } catch (e) {}
+}
+
 function checkReminders() {
   var todos = loadTodos();
   var notified = loadNotified();
@@ -202,6 +218,7 @@ function showReminder(t) {
   if ("Notification" in window && Notification.permission === "granted") {
     try { new Notification("🔔 " + (t.action || "提醒"), { body: text }); } catch (e) {}
   }
+  sendWechat("🔔 " + (t.action || "提醒"), text);
 }
 
 /* ---------- UI ---------- */
@@ -346,11 +363,32 @@ function enableNotify() {
   }
 }
 
+function syncToComputer() {
+  var addr = document.getElementById("computer").value.trim();
+  if (!addr) { alert("请先填电脑地址"); return; }
+  addr = addr.replace(/\/+$/, "");
+  localStorage.setItem("computer_addr", addr);
+  var todos = loadTodos();
+  if (!todos.length) { alert("没有待办可同步"); return; }
+  fetch(addr + "/sync", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ todos: todos })
+  }).then(function (r) { return r.json(); }).then(function (d) {
+    if (d.ok) alert("同步成功！新增 " + d.added + " 条，电脑上共 " + d.total + " 条待办");
+    else alert("同步失败：" + (d.error || "未知错误"));
+  }).catch(function () {
+    alert("同步失败：连不上电脑。请确认电脑地址正确、电脑在运行 phone_sync.py、且手机和电脑同一 WiFi");
+  });
+}
+
 function saveKey() {
   var k = document.getElementById("apikey").value.trim();
-  if (!k) { alert("请输入 Key"); return; }
+  var sk = document.getElementById("sendkey").value.trim();
+  if (!k) { alert("请输入 AI 的 Key"); return; }
   localStorage.setItem("ds_api_key", k);
-  document.getElementById("keyStatus").textContent = "已保存 Key ✓";
+  if (sk) localStorage.setItem("ds_sendkey", sk);
+  document.getElementById("keyStatus").textContent = sk ? "已保存 Key + SendKey ✓" : "已保存 Key ✓";
 }
 
 function showBanner(text) {
@@ -363,6 +401,8 @@ function showBanner(text) {
 /* ---------- 启动 ---------- */
 function boot() {
   document.getElementById("apikey").value = getKey();
+  document.getElementById("sendkey").value = getSendKey();
+  document.getElementById("computer").value = getComputerAddr();
   if (getKey()) document.getElementById("keyStatus").textContent = "已保存 Key ✓";
   if ("serviceWorker" in navigator) { navigator.serviceWorker.register("sw.js").catch(function () {}); }
   loadTodosUI();
