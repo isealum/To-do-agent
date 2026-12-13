@@ -7,6 +7,45 @@ var MODEL = "deepseek-chat";
 function getKey() { return localStorage.getItem("ds_api_key") || ""; }
 function getSendKey() { return localStorage.getItem("ds_sendkey") || ""; }
 function getComputerAddr() { return localStorage.getItem("computer_addr") || ""; }
+
+function getNtfyTopic() {
+  var t = localStorage.getItem("ntfy_topic") || "";
+  if (!t) {
+    t = "todo-" + Math.random().toString(36).slice(2, 10);
+    localStorage.setItem("ntfy_topic", t);
+  }
+  return t;
+}
+
+function sendNtfy(text, at, title) {
+  var topic = getNtfyTopic();
+  if (!topic) return Promise.resolve(false);
+  var headers = {};
+  if (title) headers["X-Title"] = title;
+  if (at) headers["X-At"] = String(at);
+  return fetch("https://ntfy.sh/" + topic, {
+    method: "POST",
+    mode: "cors",
+    headers: headers,
+    body: text
+  }).then(function (r) { return r.ok; }).catch(function () { return false; });
+}
+
+function scheduleNtfyReminder(t) {
+  if (!getNtfyTopic()) return;
+  var rt = parseReminderTime(t.due_date, t.due_time_hint);
+  if (!rt || rt.getTime() <= Date.now()) return;
+  sendNtfy(formatReminder(t), Math.floor(rt.getTime() / 1000), "🔔 " + (t.action || "提醒"));
+}
+
+function testNtfy() {
+  var topic = document.getElementById("ntfy_topic").value.trim();
+  if (!topic) { alert("请先填主题名"); return; }
+  localStorage.setItem("ntfy_topic", topic);
+  sendNtfy("✅ ntfy 测试消息：收到说明配置成功！", null, "测试").then(function (ok) {
+    alert(ok ? "已发送测试消息，去 ntfy App 里看看（主题：" + topic + "）" : "发送可能失败，请检查网络或主题名");
+  });
+}
 function genUid() { return "t" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 7); }
 function loadTodos() {
   try {
@@ -244,6 +283,7 @@ async function doExtract() {
     var todos = loadTodos().concat(newTodos);
     saveTodos(todos);
     ensureNotifyPermission();
+    newTodos.forEach(function (t) { scheduleNtfyReminder(t); });
     var list = (merged.todos || []).map(renderTodo).join("") || '<div class="empty">没有识别到待办</div>';
     document.getElementById("result").innerHTML = '<div class="card"><h2 style="margin:0 0 8px">刚提取的结果</h2>' + list + '</div>';
     document.getElementById("msg").value = "";
@@ -335,6 +375,7 @@ function saveEdit() {
   _editingTodo.due_time_hint = document.getElementById("e-time").value.trim() || null;
   var todos = loadTodos().map(function (t) { return t.uid === _editingUid ? _editingTodo : t; });
   saveTodos(todos);
+  scheduleNtfyReminder(_editingTodo);
   closeEdit();
   loadTodosUI();
 }
@@ -363,19 +404,20 @@ function enableNotify() {
   }
 }
 
-function syncToComputer() {
+function syncToComputer(mode) {
   var addr = document.getElementById("computer").value.trim();
   if (!addr) { alert("请先填电脑地址"); return; }
   addr = addr.replace(/\/+$/, "");
   localStorage.setItem("computer_addr", addr);
   var todos = loadTodos();
   if (!todos.length) { alert("没有待办可同步"); return; }
+  var names = { append: "追加", update: "修改", replace: "覆盖" };
   fetch(addr + "/sync", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ todos: todos })
+    body: JSON.stringify({ todos: todos, mode: mode })
   }).then(function (r) { return r.json(); }).then(function (d) {
-    if (d.ok) alert("同步成功！新增 " + d.added + " 条，电脑上共 " + d.total + " 条待办");
+    if (d.ok) alert(names[mode] + "同步成功！电脑上现在共 " + d.total + " 条待办");
     else alert("同步失败：" + (d.error || "未知错误"));
   }).catch(function () {
     alert("同步失败：连不上电脑。请确认电脑地址正确、电脑在运行 phone_sync.py、且手机和电脑同一 WiFi");
@@ -403,6 +445,7 @@ function boot() {
   document.getElementById("apikey").value = getKey();
   document.getElementById("sendkey").value = getSendKey();
   document.getElementById("computer").value = getComputerAddr();
+  document.getElementById("ntfy_topic").value = getNtfyTopic();
   if (getKey()) document.getElementById("keyStatus").textContent = "已保存 Key ✓";
   if ("serviceWorker" in navigator) { navigator.serviceWorker.register("sw.js").catch(function () {}); }
   loadTodosUI();

@@ -50,7 +50,16 @@ h2{font-size:16px;margin:18px 0 8px}
   <div class="hint" id="keyStatus">Key 只存在你手机浏览器里，不会上传。</div>
   <div class="lbl" style="margin-top:10px">电脑地址（同步到电脑，可选）</div>
   <input id="computer" placeholder="http://192.168.1.100:5001">
-  <button class="ghost" onclick="syncToComputer()" style="width:auto;margin-top:8px">📤 同步到电脑</button>
+  <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
+    <button class="ghost" onclick="syncToComputer('append')" style="width:auto;margin:0">📤 追加</button>
+    <button class="ghost" onclick="syncToComputer('update')" style="width:auto;margin:0">🔄 修改</button>
+    <button class="ghost" onclick="syncToComputer('replace')" style="width:auto;margin:0">🗑 覆盖</button>
+  </div>
+  <div class="hint">追加=加进电脑不动旧的；修改=同名覆盖+新增；覆盖=清空电脑换成手机的。</div>
+  <div class="lbl" style="margin-top:10px">ntfy 主题（锁屏推送，可选）</div>
+  <input id="ntfy_topic" placeholder="todo-xxxxxx">
+  <button class="ghost" onclick="testNtfy()" style="width:auto;margin-top:8px">🧪 测试 ntfy</button>
+  <div class="hint">手机装 ntfy App，订阅上面的主题名，到点锁屏推送（无需电脑）。</div>
   <div class="hint">同步后由电脑到点发微信（锁屏也能收到）。</div>
 </div>
 
