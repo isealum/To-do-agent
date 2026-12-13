@@ -20,15 +20,18 @@ function getNtfyTopic() {
 function sendNtfy(text, at, title) {
   var topic = getNtfyTopic();
   if (!topic) return Promise.resolve(false);
-  var headers = {};
-  if (title) headers["X-Title"] = title;
-  if (at) headers["X-At"] = String(at);
-  return fetch("https://ntfy.sh/" + topic, {
-    method: "POST",
-    mode: "cors",
-    headers: headers,
-    body: text
-  }).then(function (r) { return r.ok; }).catch(function () { return false; });
+  if (at) {
+    var headers = {};
+    if (title) headers["X-Title"] = title;
+    headers["X-At"] = String(at);
+    return fetch("https://ntfy.sh/" + topic, {
+      method: "POST", mode: "cors", headers: headers, body: text
+    }).then(function (r) { return r.ok; }).catch(function () { return false; });
+  } else {
+    return fetch("https://ntfy.sh/" + topic, {
+      method: "POST", mode: "no-cors", body: text
+    }).then(function () { return true; }).catch(function () { return false; });
+  }
 }
 
 function scheduleNtfyReminder(t) {
@@ -42,8 +45,8 @@ function testNtfy() {
   var topic = document.getElementById("ntfy_topic").value.trim();
   if (!topic) { alert("请先填主题名"); return; }
   localStorage.setItem("ntfy_topic", topic);
-  sendNtfy("✅ ntfy 测试消息：收到说明配置成功！", null, "测试").then(function (ok) {
-    alert(ok ? "已发送测试消息，去 ntfy App 里看看（主题：" + topic + "）" : "发送可能失败，请检查网络或主题名");
+  sendNtfy("✅ ntfy 测试消息：收到说明配置成功！", null, null).then(function (ok) {
+    alert(ok ? "已发送！去 ntfy App 里看看（主题：" + topic + "）。若 App 没收到，多半是 ntfy.sh 在国内被墙了" : "发送失败，请检查网络或主题名");
   });
 }
 function genUid() { return "t" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 7); }
