@@ -71,9 +71,33 @@ function scheduleLocalNotification(t) {
     try {
       reg.showNotification("🔔 " + (t.action || "提醒"), {
         body: formatReminder(t),
+        tag: t.uid || "todo",
         showTrigger: new TimestampTrigger(rt.getTime())
       }).catch(function () {});
     } catch (e) {}
+  });
+}
+
+function rescheduleAllLocal() {
+  if (!supportsTimetrigger()) return;
+  if (!("Notification" in window) || Notification.permission !== "granted") return;
+  loadTodos().forEach(function (t) { scheduleLocalNotification(t); });
+}
+
+function testLocalTrigger() {
+  if (!("Notification" in window) || Notification.permission !== "granted") { alert("请先允许通知"); return; }
+  if (!supportsTimetrigger()) { alert("此浏览器不支持 TimestampTrigger"); return; }
+  var ts = Date.now() + 60000;
+  navigator.serviceWorker.getRegistration().then(function (reg) {
+    if (!reg) { alert("Service Worker 没注册/激活，无法用本地定时通知（确认用 https 打开且 sw.js 已部署）"); return; }
+    reg.showNotification("⏰ 本地定时测试", {
+      body: "如果约 60 秒后收到，说明本地定时通知可用",
+      showTrigger: new TimestampTrigger(ts)
+    }).then(function () {
+      alert("已预约：约 60 秒后触发（" + new Date(ts).toLocaleTimeString() + "）。请锁屏等待");
+    }).catch(function (e) {
+      alert("预约失败：" + e.message);
+    });
   });
 }
 
@@ -456,13 +480,20 @@ function ensureNotifyPermission() {
 }
 
 function enableNotify() {
-  if ("Notification" in window) {
-    Notification.requestPermission().then(function (p) {
-      alert(p === "granted" ? "已开启通知" : "未开启（可稍后再试）");
-    });
-  } else {
-    alert("此浏览器不支持通知");
+  if (!("Notification" in window)) {
+    alert("此浏览器不支持通知（需要 https 网址或安装版）");
+    return;
   }
+  if (Notification.permission === "granted") { alert("通知已开启 ✓"); rescheduleAllLocal(); return; }
+  if (Notification.permission === "denied") {
+    alert("通知权限之前被拒绝了，需要手动开启：\n点地址栏左侧的图标（锁/设置）→ 权限/网站设置 → 通知 → 允许\n然后刷新页面。");
+    return;
+  }
+  Notification.requestPermission().then(function (p) {
+    if (p === "granted") { alert("已开启通知 ✓"); rescheduleAllLocal(); }
+    else if (p === "denied") alert("通知权限被拒绝了，需要手动开启：\n点地址栏左侧的图标（锁/设置）→ 权限/网站设置 → 通知 → 允许\n然后刷新页面。");
+    else alert("没有允许通知（弹框可能被关了）。再点一次，或到网站设置里允许通知。");
+  });
 }
 
 function syncToComputer(mode) {
@@ -511,10 +542,11 @@ function boot() {
   if (getKey()) document.getElementById("keyStatus").textContent = "已保存 Key ✓";
   if ("serviceWorker" in navigator) { navigator.serviceWorker.register("sw.js").catch(function () {}); }
   loadTodosUI();
-  document.getElementById("ver").textContent = "PWA v1.11 · 本地定时通知版";
+  document.getElementById("ver").textContent = "PWA v1.13 · 本地定时测试版";
   var tsEl = document.getElementById("triggerStatus");
   if (tsEl) tsEl.textContent = "本地定时通知（TimestampTrigger）：" + (typeof TimestampTrigger !== "undefined" ? "✅ 支持" : "❌ 不支持（可试 chrome://flags 开启）");
   if (loadTodos().length > 0) ensureNotifyPermission();
+  rescheduleAllLocal();
   checkReminders();
   setInterval(checkReminders, 30000);
 }
