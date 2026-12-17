@@ -8,7 +8,11 @@ function getKey() { return localStorage.getItem("ds_api_key") || ""; }
 function getSendKey() { return localStorage.getItem("ds_sendkey") || ""; }
 function getComputerAddr() { return localStorage.getItem("computer_addr") || ""; }
 
-function getRelayAddr() { return localStorage.getItem("relay_addr") || ""; }
+function getRelayAddr() {
+  var a = (localStorage.getItem("relay_addr") || "").trim().replace(/\/+$/, "");
+  if (a && !/^https?:\/\//i.test(a)) a = "https://" + a;
+  return a;
+}
 function saveRelay(v) { localStorage.setItem("relay_addr", (v || "").trim()); }
 
 function getNtfyTopic() {
@@ -51,6 +55,26 @@ function scheduleNtfyReminder(t) {
   } else {
     sendNtfy(formatReminder(t), Math.floor(rt.getTime() / 1000), "🔔 " + (t.action || "提醒"));
   }
+}
+
+function supportsTimetrigger() {
+  return typeof TimestampTrigger !== "undefined";
+}
+
+function scheduleLocalNotification(t) {
+  if (!("Notification" in window)) return;
+  if (Notification.permission !== "granted") return;
+  if (!supportsTimetrigger()) return;
+  var rt = parseReminderTime(t.due_date, t.due_time_hint);
+  if (!rt || rt.getTime() <= Date.now()) return;
+  navigator.serviceWorker.ready.then(function (reg) {
+    try {
+      reg.showNotification("🔔 " + (t.action || "提醒"), {
+        body: formatReminder(t),
+        showTrigger: new TimestampTrigger(rt.getTime())
+      }).catch(function () {});
+    } catch (e) {}
+  });
 }
 
 function testNtfy() {
@@ -319,7 +343,7 @@ async function doExtract() {
     var todos = loadTodos().concat(newTodos);
     saveTodos(todos);
     ensureNotifyPermission();
-    newTodos.forEach(function (t) { scheduleNtfyReminder(t); });
+    newTodos.forEach(function (t) { scheduleNtfyReminder(t); scheduleLocalNotification(t); });
     var list = (merged.todos || []).map(renderTodo).join("") || '<div class="empty">没有识别到待办</div>';
     document.getElementById("result").innerHTML = '<div class="card"><h2 style="margin:0 0 8px">刚提取的结果</h2>' + list + '</div>';
     document.getElementById("msg").value = "";
@@ -412,6 +436,7 @@ function saveEdit() {
   var todos = loadTodos().map(function (t) { return t.uid === _editingUid ? _editingTodo : t; });
   saveTodos(todos);
   scheduleNtfyReminder(_editingTodo);
+  scheduleLocalNotification(_editingTodo);
   closeEdit();
   loadTodosUI();
 }
@@ -486,7 +511,9 @@ function boot() {
   if (getKey()) document.getElementById("keyStatus").textContent = "已保存 Key ✓";
   if ("serviceWorker" in navigator) { navigator.serviceWorker.register("sw.js").catch(function () {}); }
   loadTodosUI();
-  document.getElementById("ver").textContent = "PWA v1.10 · 中继诊断版";
+  document.getElementById("ver").textContent = "PWA v1.11 · 本地定时通知版";
+  var tsEl = document.getElementById("triggerStatus");
+  if (tsEl) tsEl.textContent = "本地定时通知（TimestampTrigger）：" + (typeof TimestampTrigger !== "undefined" ? "✅ 支持" : "❌ 不支持（可试 chrome://flags 开启）");
   if (loadTodos().length > 0) ensureNotifyPermission();
   checkReminders();
   setInterval(checkReminders, 30000);
