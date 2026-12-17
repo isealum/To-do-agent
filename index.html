@@ -61,7 +61,7 @@ h2{font-size:16px;margin:18px 0 8px}
   <button class="ghost" onclick="testNtfy()" style="width:auto;margin-top:8px">🧪 测试 ntfy</button>
   <div class="hint">手机装 ntfy App，订阅上面的主题名，到点锁屏推送（无需电脑）。</div>到点锁屏推送（无需电脑）。</div>
   <div class="lbl" style="margin-top:10px">ntfy 中继地址（定时必填，见下方说明）</div>
-  <input id="relay_addr" placeholder="https://xxx.你的用户名.workers.dev">
+  <input id="relay_addr" placeholder="https://xxx.你的用户名.workers.dev" oninput="saveRelay(this.value)">
   <div class="hint">同步后由电脑到点发微信（锁屏也能收到）。</div>
 </div>
 

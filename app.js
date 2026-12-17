@@ -9,6 +9,7 @@ function getSendKey() { return localStorage.getItem("ds_sendkey") || ""; }
 function getComputerAddr() { return localStorage.getItem("computer_addr") || ""; }
 
 function getRelayAddr() { return localStorage.getItem("relay_addr") || ""; }
+function saveRelay(v) { localStorage.setItem("relay_addr", (v || "").trim()); }
 
 function getNtfyTopic() {
   var t = localStorage.getItem("ntfy_topic") || "";
