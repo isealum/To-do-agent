@@ -57,8 +57,29 @@ function testNtfy() {
   var topic = document.getElementById("ntfy_topic").value.trim();
   if (!topic) { alert("请先填主题名"); return; }
   localStorage.setItem("ntfy_topic", topic);
-  sendNtfy("✅ ntfy 测试消息：收到说明配置成功！", null, null).then(function (ok) {
-    alert(ok ? "已发送！去 ntfy App 里看看（主题：" + topic + "）。若 App 没收到，多半是 ntfy.sh 在国内被墙了" : "发送失败，请检查网络或主题名");
+  var relay = getRelayAddr();
+  if (!relay) {
+    sendNtfy("✅ ntfy 测试消息：收到说明配置成功！", null, null).then(function (ok) {
+      alert(ok ? "已发送！去 ntfy App 里看看" : "发送失败，请检查网络或主题名");
+    });
+    return;
+  }
+  var base = relay.replace(/\/+$/, "");
+  var at = Math.floor(Date.now() / 1000) + 60;
+  var p1 = fetch(base, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ topic: topic, text: "✅ 测试1：立即消息（走中继）", at: null })
+  }).then(function (r) { return r.json(); });
+  var p2 = fetch(base, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ topic: topic, text: "⏰ 测试2：60秒后定时（走中继）", at: at })
+  }).then(function (r) { return r.json(); });
+  Promise.all([p1, p2]).then(function (arr) {
+    alert("中继返回：\n1) 立即：" + JSON.stringify(arr[0]) + "\n2) 定时：" + JSON.stringify(arr[1]) + "\n\n请观察：立即那条应马上收到；定时那条应 60 秒后收到（不是马上）");
+  }).catch(function (e) {
+    alert("中继请求失败：" + e.message);
   });
 }
 function genUid() { return "t" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 7); }
