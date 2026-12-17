@@ -486,7 +486,7 @@ function boot() {
   if (getKey()) document.getElementById("keyStatus").textContent = "已保存 Key ✓";
   if ("serviceWorker" in navigator) { navigator.serviceWorker.register("sw.js").catch(function () {}); }
   loadTodosUI();
-  document.getElementById("ver").textContent = "PWA v1.9 · 已含 ntfy no-cors 修正";
+  document.getElementById("ver").textContent = "PWA v1.10 · 中继诊断版";
   if (loadTodos().length > 0) ensureNotifyPermission();
   checkReminders();
   setInterval(checkReminders, 30000);
