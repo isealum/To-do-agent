@@ -8,6 +8,8 @@ function getKey() { return localStorage.getItem("ds_api_key") || ""; }
 function getSendKey() { return localStorage.getItem("ds_sendkey") || ""; }
 function getComputerAddr() { return localStorage.getItem("computer_addr") || ""; }
 
+function getRelayAddr() { return localStorage.getItem("relay_addr") || ""; }
+
 function getNtfyTopic() {
   var t = localStorage.getItem("ntfy_topic") || "";
   if (!t) {
@@ -38,7 +40,16 @@ function scheduleNtfyReminder(t) {
   if (!getNtfyTopic()) return;
   var rt = parseReminderTime(t.due_date, t.due_time_hint);
   if (!rt || rt.getTime() <= Date.now()) return;
-  sendNtfy(formatReminder(t), Math.floor(rt.getTime() / 1000), "🔔 " + (t.action || "提醒"));
+  var relay = getRelayAddr();
+  if (relay) {
+    fetch(relay.replace(/\/+$/, ""), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ topic: getNtfyTopic(), text: formatReminder(t), at: Math.floor(rt.getTime() / 1000) })
+    }).catch(function () {});
+  } else {
+    sendNtfy(formatReminder(t), Math.floor(rt.getTime() / 1000), "🔔 " + (t.action || "提醒"));
+  }
 }
 
 function testNtfy() {
@@ -449,9 +460,11 @@ function boot() {
   document.getElementById("sendkey").value = getSendKey();
   document.getElementById("computer").value = getComputerAddr();
   document.getElementById("ntfy_topic").value = getNtfyTopic();
+  document.getElementById("relay_addr").value = getRelayAddr();
   if (getKey()) document.getElementById("keyStatus").textContent = "已保存 Key ✓";
   if ("serviceWorker" in navigator) { navigator.serviceWorker.register("sw.js").catch(function () {}); }
   loadTodosUI();
+  document.getElementById("ver").textContent = "PWA v1.9 · 已含 ntfy no-cors 修正";
   if (loadTodos().length > 0) ensureNotifyPermission();
   checkReminders();
   setInterval(checkReminders, 30000);
