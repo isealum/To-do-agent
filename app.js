@@ -73,8 +73,6 @@ function scheduleLocalNotification(t) {
         body: formatReminder(t),
         tag: t.uid || "todo",
         icon: "icon-192.png",
-        vibrate: [200, 100, 200],
-        silent: false,
         showTrigger: new TimestampTrigger(rt.getTime())
       }).catch(function () {});
     } catch (e) {}
@@ -96,8 +94,6 @@ function testLocalTrigger() {
     reg.showNotification("⏰ 本地定时测试", {
       body: "如果约 60 秒后收到，说明本地定时通知可用",
       icon: "icon-192.png",
-      vibrate: [200, 100, 200],
-      silent: false,
       showTrigger: new TimestampTrigger(ts)
     }).then(function () {
       alert("已预约：约 60 秒后触发（" + new Date(ts).toLocaleTimeString() + "）。请锁屏等待");
@@ -548,7 +544,7 @@ function boot() {
   if (getKey()) document.getElementById("keyStatus").textContent = "已保存 Key ✓";
   if ("serviceWorker" in navigator) { navigator.serviceWorker.register("sw.js").catch(function () {}); }
   loadTodosUI();
-  document.getElementById("ver").textContent = "PWA v1.14 · 本地定时+震动版";
+  document.getElementById("ver").textContent = "PWA v1.15 · 本地定时稳定版";
   var tsEl = document.getElementById("triggerStatus");
   if (tsEl) tsEl.textContent = "本地定时通知（TimestampTrigger）：" + (typeof TimestampTrigger !== "undefined" ? "✅ 支持" : "❌ 不支持（可试 chrome://flags 开启）");
   if (loadTodos().length > 0) ensureNotifyPermission();
